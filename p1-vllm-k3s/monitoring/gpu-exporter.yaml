@@ -1,0 +1,72 @@
+# GPU 指标导出器（nvidia_gpu_exporter）：把 nvidia-smi 能看到的利用率、显存、温度、功耗
+# 转成 Prometheus 格式的 nvidia_smi_* 指标（vLLM 自己的 /metrics 里没有这些）。
+# 应用：kubectl apply -f /mnt/c/Users/LH/ds-infra/p1-vllm-k3s/monitoring/gpu-exporter.yaml
+#
+# 要点：绝不能写 nvidia.com/gpu: 1（那会把唯一的卡从 vLLM 手里抢走），
+# 而是用 NVIDIA_VISIBLE_DEVICES=all 让容器直接看得到显卡设备（Docker 默认运行时已是 nvidia）。
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-gpu-exporter
+  namespace: monitoring
+  labels:
+    app: nvidia-gpu-exporter
+spec:
+  selector:
+    matchLabels:
+      app: nvidia-gpu-exporter
+  template:
+    metadata:
+      labels:
+        app: nvidia-gpu-exporter
+    spec:
+      containers:
+        - name: exporter
+          image: utkuozdemir/nvidia_gpu_exporter:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "utility"        # 让运行时注入 libnvidia-ml.so.1（NVML 后端要用）
+          ports:
+            - name: metrics
+              containerPort: 9835
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvidia-gpu-exporter
+  namespace: monitoring
+  labels:
+    app: nvidia-gpu-exporter
+spec:
+  selector:
+    app: nvidia-gpu-exporter
+  ports:
+    - name: metrics
+      port: 9835
+      targetPort: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nvidia-gpu-exporter
+  namespace: monitoring
+  labels:
+    app: nvidia-gpu-exporter
+spec:
+  selector:
+    matchLabels:
+      app: nvidia-gpu-exporter
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s

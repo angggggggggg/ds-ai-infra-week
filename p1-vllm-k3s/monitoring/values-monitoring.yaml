@@ -1,0 +1,75 @@
+# kube-prometheus-stack 精简配置（单节点 WSL2 实验室，12GB 内存）
+# 安装：
+#   helm install kps /mnt/c/Users/LH/ds-infra/.charts/kube-prometheus-stack-97.3.1.tgz \
+#     -n monitoring --create-namespace -f /mnt/c/Users/LH/ds-infra/p1-vllm-k3s/monitoring/values-monitoring.yaml
+
+alertmanager:
+  enabled: false          # 实验阶段不需要告警通知，省内存
+
+grafana:
+  adminUser: admin
+  adminPassword: "admin123"   # 仅本地实验用，不要用于公网
+  service:
+    type: NodePort
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    retention: 3d
+    scrapeInterval: 15s
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+    # 让 Prometheus 选中所有 ServiceMonitor（默认只选带 helm release 标签的）
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+prometheusOperator:
+  # 证书生成 Job（pre-install 钩子）用 ghcr.io/jkroepke/kube-webhook-certgen 镜像，国内拉不到导致安装超时；
+  # 实验环境不需要 admission webhook 校验，直接关闭（损失：不会校验写错的 PrometheusRule）
+  admissionWebhooks:
+    enabled: false
+  # 关掉 webhook 后没有证书来源，operator 自身的 TLS 也要一起关，否则 chart 校验直接 fail
+  tls:
+    enabled: false
+
+# k3s 没有 etcd / kube-controller-manager / kube-scheduler / kube-proxy 这些静态 Pod，
+# 关掉对应抓取任务，避免 Prometheus 里一堆 target down
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# node-exporter 的 DaemonSet 会把宿主机根目录 / 以 mountPropagation: HostToContainer 挂进容器，
+# WSL 里 / 的挂载传播是 private，Docker 会拒绝（ContainerCannotRun，exit 128）。
+# 把 mountPropagation 置空（模板 with 判断会跳过该字段），按默认 private 绑定即可启动。
+# 注意：子 chart 的键名是 prometheus-node-exporter（顶层 nodeExporter 只是开关）。
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: true
+    mountPropagation: ""

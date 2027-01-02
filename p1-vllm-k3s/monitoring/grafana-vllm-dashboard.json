@@ -1,0 +1,111 @@
+{
+  "overwrite": true,
+  "dashboard": {
+    "uid": "vllm-monitor",
+    "title": "vLLM 推理服务监控",
+    "tags": ["vllm", "gpu"],
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "10s",
+    "time": { "from": "now-30m", "to": "now" },
+    "panels": [
+      {
+        "id": 1,
+        "type": "timeseries",
+        "title": "请求并发（等待 / 运行）",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "vllm:num_requests_waiting", "legendFormat": "等待中" },
+          { "refId": "B", "expr": "vllm:num_requests_running", "legendFormat": "运行中" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 2,
+        "type": "timeseries",
+        "title": "KV cache 占用率",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "vllm:kv_cache_usage_perc * 100", "legendFormat": "KV cache 占用" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "min": 0 }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 3,
+        "type": "timeseries",
+        "title": "首字延迟 TTFT P95",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(vllm:time_to_first_token_seconds_bucket[1m])) by (le))", "legendFormat": "TTFT P95" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 4,
+        "type": "timeseries",
+        "title": "端到端延迟 P95",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(vllm:e2e_request_latency_seconds_bucket[1m])) by (le))", "legendFormat": "E2E P95" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 5,
+        "type": "timeseries",
+        "title": "请求完成速率",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "sum(rate(vllm:request_success_total[1m]))", "legendFormat": "完成请求/秒" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 6,
+        "type": "timeseries",
+        "title": "GPU 利用率",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "nvidia_smi_utilization_gpu_ratio * 100", "legendFormat": "GPU 利用率" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "min": 0 }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 7,
+        "type": "timeseries",
+        "title": "GPU 显存使用",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "nvidia_smi_memory_used_bytes / 1024 / 1024 / 1024", "legendFormat": "已用显存" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "gbytes" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      },
+      {
+        "id": 8,
+        "type": "timeseries",
+        "title": "GPU 温度",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "targets": [
+          { "refId": "A", "expr": "nvidia_smi_temperature_gpu", "legendFormat": "GPU 温度" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "celsius" }, "overrides": [] },
+        "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } }
+      }
+    ]
+  }
+}

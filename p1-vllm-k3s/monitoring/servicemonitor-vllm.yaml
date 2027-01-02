@@ -1,0 +1,22 @@
+# 让 Prometheus 抓取 vLLM 的 /metrics（vllm:num_requests_waiting、vllm:kv_cache_usage_perc 等）
+# 应用：kubectl apply -f /mnt/c/Users/LH/ds-infra/p1-vllm-k3s/monitoring/servicemonitor-vllm.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: vllm
+  namespace: default
+  labels:
+    app: vllm
+spec:
+  # 选中 default 命名空间里带 app: vllm 标签的 Service（即 vllm-api）
+  selector:
+    matchLabels:
+      app: vllm
+  namespaceSelector:
+    matchNames:
+      - default
+  endpoints:
+    - port: http          # Service 里端口的名字（service.yaml 里 ports[0].name: http）
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
